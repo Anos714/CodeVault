@@ -34,7 +34,16 @@ export function SignInGate({
     // hands the browser off to the OAuth provider; Better Auth redirects
     // back to the dashboard once the flow completes
     try {
-      await signIn.social({ provider, callbackURL: "/dashboard" });
+      const result = await signIn.social({ provider, callbackURL: "/dashboard" });
+      if (result?.error) {
+        setError(
+          result.error.message ||
+            "Could not start sign-in. Try the demo account instead.",
+        );
+        setPending(null);
+      } else if (!result?.data?.url) {
+        setPending(null);
+      }
     } catch {
       setError("Could not start sign-in. Try the demo account instead.");
       setPending(null);
@@ -94,6 +103,7 @@ export function SignInGate({
             <>
               {googleEnabled && (
                 <GoogleButton
+                  disabled={busy}
                   label={
                     pending === "google"
                       ? "Redirecting…"
@@ -104,6 +114,7 @@ export function SignInGate({
               )}
               {githubEnabled && (
                 <GithubButton
+                  disabled={busy}
                   label={
                     pending === "github"
                       ? "Redirecting…"

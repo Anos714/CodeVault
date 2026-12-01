@@ -25,6 +25,102 @@ import {
   verification,
 } from "./db/schema";
 
+const LOCAL_DEV_HOSTS = [
+  "localhost:*",
+  "localhost",
+  "127.0.0.1:*",
+  "127.0.0.1",
+  "[::1]:*",
+  "[::1]",
+];
+
+function extractOrigin(value: string | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const withScheme = /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : `https://${trimmed}`;
+    return new URL(withScheme).origin;
+  } catch {
+    return null;
+  }
+}
+
+function extractHostPattern(value: string | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const withoutScheme = trimmed.replace(/^https?:\/\//i, "");
+  const authority = withoutScheme.split(/[/?#]/)[0]?.trim();
+  return authority || null;
+}
+
+function isLoopbackOrigin(origin: string): boolean {
+  try {
+    const { hostname } = new URL(origin);
+    return (
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]"
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolve dynamic `baseURL` / `allowedHosts` so social OAuth works across
+ * localhost/127.0.0.1/alternate dev ports as well as Vercel preview and
+ * production domains behind reverse proxies without triggering 403
+ * `INVALID_ORIGIN` rejections.
+ */
+export function resolveAuthBaseConfig(
+  env: Record<string, string | undefined> = process.env,
+) {
+  const isProd = env.NODE_ENV === "production";
+  const envOrigins = [
+    env.BETTER_AUTH_URL,
+    env.NEXT_PUBLIC_SITE_URL,
+    env.VERCEL_PROJECT_PRODUCTION_URL,
+    env.VERCEL_BRANCH_URL,
+    env.VERCEL_URL,
+  ]
+    .map(extractOrigin)
+    .filter((origin): origin is string => origin !== null);
+
+  const fallback =
+    (isProd ? envOrigins.find((origin) => !isLoopbackOrigin(origin)) : null) ??
+    envOrigins[0] ??
+    "http://localhost:3000";
+
+  const allowLoopback = !isProd || isLoopbackOrigin(fallback);
+
+  const allowedHosts = Array.from(
+    new Set(
+      [
+        ...envOrigins.map((origin) => new URL(origin).host),
+        ...(env.BETTER_AUTH_TRUSTED_ORIGINS?.split(",") ?? [])
+          .map(extractHostPattern)
+          .filter((host): host is string => host !== null),
+        ...(allowLoopback ? LOCAL_DEV_HOSTS : []),
+      ],
+    ),
+  );
+
+  return {
+    baseURL: {
+      allowedHosts,
+      fallback,
+      protocol: "auto" as const,
+    },
+    useSecureCookies: fallback.startsWith("https://"),
+  };
+}
+
 /**
  * A social provider is only registered when its credentials are fully
  * configured — without env values the entry is simply absent, so the app
@@ -48,8 +144,15 @@ function socialProviders() {
   };
 }
 
+const authBaseConfig = resolveAuthBaseConfig();
+
 export const auth = betterAuth({
   appName: "CodeVault",
+  baseURL: authBaseConfig.baseURL,
+  advanced: {
+    trustedProxyHeaders: true,
+    useSecureCookies: authBaseConfig.useSecureCookies,
+  },
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: { user, session, account, verification },

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 type GithubButtonProps = {
   label?: string;
   className?: string;
+  disabled?: boolean;
   onClick?: () => void;
 };
 
@@ -16,17 +17,19 @@ type GithubButtonProps = {
 export function GithubButton({
   label = "Continue with GitHub",
   className,
+  disabled,
   onClick,
 }: GithubButtonProps) {
   return (
     <motion.button
       type="button"
+      disabled={disabled}
       onClick={onClick}
-      whileHover={{ y: -1 }}
-      whileTap={{ y: 0, scale: 0.99 }}
+      whileHover={disabled ? undefined : { y: -1 }}
+      whileTap={disabled ? undefined : { y: 0, scale: 0.99 }}
       transition={{ type: "spring", stiffness: 300, damping: 20 }}
       className={cn(
-        "flex w-full items-center justify-center gap-3 rounded-xl bg-[#24292f] px-4 py-3 text-[0.92rem] font-medium text-white shadow-sm ring-1 ring-white/10 transition-shadow hover:shadow-md",
+        "flex w-full items-center justify-center gap-3 rounded-xl bg-[#24292f] px-4 py-3 text-[0.92rem] font-medium text-white shadow-sm ring-1 ring-white/10 transition-shadow hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60",
         className,
       )}
     >

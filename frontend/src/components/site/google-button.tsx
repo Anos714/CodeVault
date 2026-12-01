@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 type GoogleButtonProps = {
   label?: string;
   className?: string;
+  disabled?: boolean;
   onClick?: () => void;
 };
 
@@ -16,17 +17,19 @@ type GoogleButtonProps = {
 export function GoogleButton({
   label = "Continue with Google",
   className,
+  disabled,
   onClick,
 }: GoogleButtonProps) {
   return (
     <motion.button
       type="button"
+      disabled={disabled}
       onClick={onClick}
-      whileHover={{ y: -1 }}
-      whileTap={{ y: 0, scale: 0.99 }}
+      whileHover={disabled ? undefined : { y: -1 }}
+      whileTap={disabled ? undefined : { y: 0, scale: 0.99 }}
       transition={{ type: "spring", stiffness: 300, damping: 20 }}
       className={cn(
-        "flex w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-[0.92rem] font-medium text-slate-800 shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md",
+        "flex w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-[0.92rem] font-medium text-slate-800 shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60",
         className,
       )}
     >

@@ -34,7 +34,16 @@ export function SignInOptions({
     setPending(provider);
     setError(null);
     try {
-      await signIn.social({ provider, callbackURL: "/dashboard" });
+      const result = await signIn.social({ provider, callbackURL: "/dashboard" });
+      if (result?.error) {
+        setError(
+          result.error.message ||
+            "Could not start sign-in. Try the demo account instead.",
+        );
+        setPending(null);
+      } else if (!result?.data?.url) {
+        setPending(null);
+      }
     } catch {
       setError("Could not start sign-in. Try the demo account instead.");
       setPending(null);
@@ -76,6 +85,7 @@ export function SignInOptions({
         <div className="flex flex-col gap-3">
           {googleEnabled && (
             <GoogleButton
+              disabled={busy}
               label={
                 pending === "google" ? "Redirecting…" : "Continue with Google"
               }
@@ -84,6 +94,7 @@ export function SignInOptions({
           )}
           {githubEnabled && (
             <GithubButton
+              disabled={busy}
               label={
                 pending === "github" ? "Redirecting…" : "Continue with GitHub"
               }
